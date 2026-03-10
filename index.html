@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GRAVITAS — The Weight of Perfect Coffee</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23C8862A'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Space+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@studio-freight/lenis@1.0.42/dist/lenis.min.js"></script>
+
+  <style>
+    :root {
+      --black:       #000000;
+      --off-white:   #F0EAD6;
+      --muted:       #4A4542;
+      --muted-lt:    #7A7470;
+      --accent:      #C8862A;
+      --accent-dim:  rgba(200,134,42,0.25);
+      --font-disp:   'Playfair Display', Georgia, serif;
+      --font-body:   'Space Grotesk', system-ui, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; }
+    body {
+      background: var(--black);
+      color: var(--off-white);
+      font-family: var(--font-body);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── LOADING ── */
+    #loading {
+      position: fixed; inset: 0; background: #000;
+      z-index: 9999;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 2rem;
+      transition: opacity 1s ease, visibility 1s ease;
+    }
+    #loading.out { opacity: 0; visibility: hidden; pointer-events: none; }
+    .ld-brand { font-family: var(--font-disp); font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; letter-spacing: 0.4em; color: var(--off-white); }
+    .ld-track { width: 160px; height: 1px; background: rgba(255,255,255,0.08); }
+    .ld-bar   { height: 100%; width: 0%; background: var(--accent); transition: width 0.06s linear; }
+    .ld-pct   { font-size: 0.62rem; letter-spacing: 0.25em; color: var(--muted-lt); }
+
+    /* ── NAV ── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 500;
+      padding: 1.6rem 3.5rem;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .nav-left { display: flex; flex-direction: column; gap: 0.3rem; }
+    .nav-brand {
+      font-family: var(--font-disp); font-size: 0.95rem; font-weight: 700;
+      letter-spacing: 0.3em; color: var(--off-white); text-decoration: none;
+      opacity: 0;
+    }
+    .nav-eye {
+      font-size: 0.55rem; letter-spacing: 0.22em; text-transform: uppercase;
+      color: var(--accent); opacity: 0;
+    }
+    .nav-links { display: flex; gap: 2.5rem; list-style: none; opacity: 0; }
+    .nav-links a { font-size: 0.66rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted-lt); text-decoration: none; transition: color 0.3s; }
+    .nav-links a:hover { color: var(--off-white); }
+
+    /* ══════════════════════════════════════════
+       SCENE — canvas centered, drives on scroll
+       Height = 320vh gives frames room to play
+    ══════════════════════════════════════════ */
+    #scene {
+      height: 320vh;
+      position: relative;
+    }
+
+    /* Sticky container holds everything visual */
+    #scene-pin {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Giant watermark behind canvas */
+    .wm {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-disp);
+      font-size: clamp(9rem, 22vw, 22rem);
+      font-weight: 700;
+      color: rgba(255,255,255,0.018);
+      letter-spacing: -0.04em;
+      pointer-events: none;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    /* Ambient center glow */
+    .scene-glow {
+      position: absolute;
+      width: 60vw; height: 60vh;
+      background: radial-gradient(ellipse, rgba(200,134,42,0.06) 0%, transparent 65%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* ── Canvas — full scene, no visible edges ── */
+    #canvas-wrap {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+    }
+    #product-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* ── Eyebrow — top center ── */
+    .scene-eyebrow {
+      position: absolute;
+      top: 50%;
+      left: 3.5rem;
+      transform: translateY(-50%);
+      font-size: 0.6rem;
+      letter-spacing: 0.32em;
+      text-transform: uppercase;
+      color: var(--accent);
+      z-index: 20;
+      white-space: nowrap;
+      opacity: 0;
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      rotate: 180deg;
+    }
+
+    /* ── Hero: two lines split across canvas z-index ── */
+    #hero-line1 {
+      position: absolute;
+      left: 3.5rem;
+      font-family: var(--font-disp);
+      font-size: clamp(3rem, 6.5vw, 8rem);
+      font-weight: 700;
+      line-height: 1.0;
+      color: var(--off-white);
+      white-space: nowrap;
+      /* bottom offset = 9vh + 1 line-height of this element */
+      bottom: calc(9vh + 1.05em);
+      z-index: 4; /* intentionally BEHIND canvas (z:5) — grinder overlaps text */
+      opacity: 0;
+    }
+    #hero-front {
+      position: absolute;
+      left: 3.5rem;
+      bottom: 9vh;
+      z-index: 20;
+      pointer-events: none;
+    }
+    #hero-line2 {
+      font-family: var(--font-disp);
+      font-size: clamp(3rem, 6.5vw, 8rem);
+      font-weight: 700;
+      line-height: 1.0;
+      color: var(--off-white);
+      white-space: nowrap;
+      opacity: 0;
+      position: relative;
+      display: inline-block;
+      padding-bottom: 0.18em;
+    }
+    #hero-line2::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      height: 8px;
+      border-top: 1.5px solid rgba(255,255,255,0.62);
+      border-bottom: 1.5px solid rgba(255,255,255,0.38);
+      filter: blur(0.5px);
+    }
+    #hero-line2 em { font-style: italic; color: var(--accent); }
+    .sl {
+      font-family: var(--font-disp);
+      font-size: clamp(3rem, 6.5vw, 8rem);
+      font-weight: 700;
+      line-height: 1.0;
+      color: var(--off-white);
+      white-space: nowrap;
+      display: block;
+    }
+    .sl em { font-style: italic; color: var(--accent); }
+    .hero-sub-cta {
+      display: flex;
+      gap: 2rem;
+      align-items: center;
+      margin-top: 1.5rem;
+      opacity: 0;
+      pointer-events: auto;
+    }
+
+    /* ── Phase text: left and right panels ── */
+    .phase-left, .phase-right {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 20;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .phase-left  { left:  clamp(1rem, 2.5vw, 3.5rem); text-align: left; max-width: clamp(160px, 18vw, 260px); }
+    .phase-right { right: clamp(1.5rem, 4vw, 5rem); text-align: left; max-width: clamp(160px, 18vw, 260px); }
+
+    .p-num {
+      font-family: var(--font-disp);
+      font-size: clamp(5.5rem, 11vw, 13rem);
+      font-weight: 700;
+      color: var(--off-white);
+      line-height: 0.9;
+      margin-bottom: 0.6rem;
+      display: block;
+    }
+    .p-label {
+      font-size: 0.68rem;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: var(--off-white);
+    }
+    .p-title {
+      font-family: var(--font-disp);
+      font-size: clamp(1.1rem, 2.2vw, 1.9rem);
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--off-white);
+      margin-bottom: 0.85rem;
+    }
+    .p-body {
+      font-size: clamp(0.72rem, 1.1vw, 0.82rem);
+      line-height: 1.85;
+      color: var(--muted-lt);
+      font-weight: 300;
+    }
+
+    /* ── Scroll cue ── */
+    .scroll-cue {
+      position: absolute;
+      bottom: 3.5vh;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      z-index: 20;
+      opacity: 0;
+    }
+    .scroll-cue span { font-size: 0.56rem; letter-spacing: 0.25em; text-transform: uppercase; color: var(--muted); }
+    .scroll-line { width: 1px; height: 36px; background: linear-gradient(to bottom, var(--accent), transparent); animation: spulse 2s ease-in-out infinite; }
+    @keyframes spulse { 0%,100%{opacity:.2;transform:scaleY(.8)} 50%{opacity:1;transform:scaleY(1)} }
+
+    /* ── Progress bar — thin line at bottom ── */
+    #prog-wrap {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 1px;
+      background: rgba(255,255,255,0.05);
+      z-index: 30;
+    }
+    #prog-fill { height: 100%; width: 0%; background: var(--accent); }
+
+    /* ══════════════════════════════
+       BELOW THE SCENE
+    ══════════════════════════════ */
+
+    /* ── Marquee ── */
+    .marquee-wrap { overflow: hidden; border-top: 1px solid rgba(255,255,255,0.06); border-bottom: 1px solid rgba(255,255,255,0.06); padding: 1rem 0; }
+    .marquee-inner { display: flex; gap: 2.5rem; white-space: nowrap; animation: mq 22s linear infinite; }
+    .marquee-inner span { font-size: 0.62rem; letter-spacing: 0.25em; text-transform: uppercase; color: var(--muted); flex-shrink: 0; }
+    .marquee-inner .dot { color: var(--accent); letter-spacing: 0; }
+    @keyframes mq { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+
+    /* ── Section base ── */
+    .section-tag { font-family: var(--font-disp); font-size: clamp(2rem, 4vw, 4rem); font-weight: 700; color: var(--off-white); margin-bottom: 3rem; letter-spacing: 0; text-transform: none; }
+
+    /* ── Features ── */
+    #features { padding: 9rem 3.5rem 7rem; }
+    .feat-grid { display: grid; grid-template-columns: repeat(3,1fr); }
+    .feat-card {
+      padding: 2.5rem 2.5rem 2.5rem 0;
+      border-top: 1px solid rgba(255,255,255,0.07);
+      border-right: 1px solid rgba(255,255,255,0.07);
+      opacity: 0; transform: translateY(26px);
+      transition: opacity .7s ease, transform .7s ease;
+    }
+    .feat-card:last-child { border-right: none; }
+    .feat-card.in { opacity: 1; transform: translateY(0); }
+    .feat-card:not(:first-child) { padding-left: 2.5rem; }
+    .fc-num   { font-size: 0.6rem; letter-spacing: .2em; color: var(--accent); margin-bottom: 1.75rem; }
+    .fc-title { font-family: var(--font-disp); font-size: 1.45rem; font-weight: 400; line-height: 1.2; color: var(--off-white); margin-bottom: .9rem; }
+    .fc-body  { font-size: .84rem; line-height: 1.9; color: var(--muted-lt); font-weight: 300; }
+
+    /* ── Stats ── */
+    #stats {
+      padding: 6rem 3.5rem;
+      border-top: 1px solid rgba(255,255,255,0.06);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .stat-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 2rem; }
+    .stat-item { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
+    .stat-item.in { opacity: 1; transform: translateY(0); }
+    .st-val  { font-family: var(--font-disp); font-size: clamp(2.6rem, 4.5vw, 4rem); font-weight: 700; color: var(--off-white); line-height: 1; margin-bottom: .7rem; }
+    .st-unit { font-size: .48em; color: var(--accent); }
+    .st-lbl  { font-size: .68rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted-lt); }
+
+    /* ── Quote ── */
+    #quote { padding: 9rem 3.5rem; display: flex; align-items: center; justify-content: center; }
+    .qt-inner { max-width: 760px; text-align: center; }
+    .qt-text {
+      font-family: var(--font-disp);
+      font-size: clamp(1.4rem, 3vw, 2.5rem);
+      font-weight: 400; font-style: italic;
+      line-height: 1.55; color: var(--off-white);
+      opacity: 0; transform: translateY(18px);
+      transition: opacity .9s ease, transform .9s ease;
+    }
+    .qt-text.in { opacity: 1; transform: translateY(0); }
+    .qt-attr { margin-top: 1.75rem; font-size: .62rem; letter-spacing: .25em; text-transform: uppercase; color: var(--accent); opacity: 0; transition: opacity .9s ease .2s; }
+    .qt-attr.in { opacity: 1; }
+
+    /* ── Specs ── */
+    #specs { padding: 8rem 3.5rem; display: grid; grid-template-columns: 1fr 1.2fr; gap: 7rem; align-items: start; border-top: 1px solid rgba(255,255,255,0.06); }
+    .sp-head { font-family: var(--font-disp); font-size: clamp(2rem, 4vw, 3.5rem); font-weight: 700; line-height: 1.1; color: var(--off-white); margin-bottom: 1.5rem; }
+    .sp-sub  { font-size: .88rem; line-height: 1.9; color: var(--muted-lt); font-weight: 300; }
+    .sp-table { border-top: 1px solid rgba(255,255,255,0.07); }
+    .sp-row { display: flex; justify-content: space-between; padding: 1.1rem 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: .84rem; opacity: 0; transform: translateX(14px); transition: opacity .5s ease, transform .5s ease; }
+    .sp-row.in { opacity: 1; transform: translateX(0); }
+    .sp-k { color: var(--muted-lt); font-weight: 300; }
+    .sp-v { color: var(--off-white); text-align: right; }
+
+    /* ── CTA ── */
+    #cta {
+      min-height: 82vh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      text-align: center; padding: 6rem 3.5rem;
+      position: relative; overflow: hidden;
+    }
+    #cta::before {
+      content: 'GRAVITAS';
+      position: absolute; font-family: var(--font-disp);
+      font-size: clamp(6rem, 15vw, 14rem); font-weight: 700;
+      color: rgba(255,255,255,0.016); letter-spacing: -.03em;
+      pointer-events: none; top: 50%; left: 50%; transform: translate(-50%,-50%);
+      white-space: nowrap;
+    }
+    #cta::after {
+      content: ''; position: absolute;
+      top: 20%; left: 50%; transform: translateX(-50%);
+      width: 500px; height: 300px;
+      background: radial-gradient(ellipse, rgba(200,134,42,0.07) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .cta-eye  { font-size: .6rem; letter-spacing: .3em; text-transform: uppercase; color: var(--accent); margin-bottom: 1.5rem; position: relative; z-index: 2; opacity: 0; transform: translateY(10px); transition: opacity .7s ease, transform .7s ease; }
+    .cta-eye.in { opacity: 1; transform: translateY(0); }
+    .cta-ttl  { font-family: var(--font-disp); font-size: clamp(3rem, 7vw, 5.5rem); font-weight: 700; line-height: 1; color: var(--off-white); margin-bottom: 1.25rem; position: relative; z-index: 2; opacity: 0; transform: translateY(14px); transition: opacity .8s ease .1s, transform .8s ease .1s; }
+    .cta-ttl.in { opacity: 1; transform: translateY(0); }
+    .cta-sub  { font-size: .84rem; color: var(--muted-lt); margin-bottom: 2.75rem; letter-spacing: .12em; font-weight: 300; position: relative; z-index: 2; opacity: 0; transition: opacity .8s ease .2s; }
+    .cta-sub.in { opacity: 1; }
+    .cta-note { margin-top: 1.5rem; font-size: .66rem; color: var(--muted); letter-spacing: .12em; position: relative; z-index: 2; opacity: 0; transition: opacity .8s ease .4s; }
+    .cta-note.in { opacity: 1; }
+
+    /* ── Buttons ── */
+    .btn-fill {
+      display: inline-block; padding: .9rem 2.2rem;
+      background: var(--accent); color: #000;
+      font-family: var(--font-body); font-size: .7rem; font-weight: 600;
+      letter-spacing: .2em; text-transform: uppercase; text-decoration: none;
+      transition: background .3s, transform .3s;
+      position: relative; z-index: 2;
+      opacity: 0; transform: translateY(10px);
+      transition: background .3s, transform .3s, opacity .8s ease .3s;
+    }
+    .btn-fill.in { opacity: 1; transform: translateY(0); }
+    .btn-fill:hover { background: #D4973C; transform: translateY(-2px); }
+    .btn-line {
+      display: inline-block; font-size: .7rem; letter-spacing: .18em;
+      text-transform: uppercase; color: var(--muted-lt); text-decoration: none;
+      border-bottom: 1px solid var(--muted); padding-bottom: 2px;
+      transition: color .3s, border-color .3s;
+    }
+    .btn-line:hover { color: var(--off-white); border-color: var(--off-white); }
+
+    /* ── Footer ── */
+    footer { padding: 2rem 3.5rem; border-top: 1px solid rgba(255,255,255,0.06); display: flex; justify-content: space-between; align-items: center; font-size: .63rem; letter-spacing: .12em; color: var(--muted); }
+
+    /* ── Mobile ── */
+    @media (max-width: 860px) {
+      nav { padding: 1.2rem 1.5rem; }
+      .nav-links { display: none; }
+      .phase-left, .phase-right { display: none; }
+      #canvas-wrap { width: 72vw; height: 70vh; }
+      #features { padding: 5rem 1.5rem 4rem; }
+      .feat-grid { grid-template-columns: 1fr; }
+      .feat-card { border-right: none; padding: 2rem 0; }
+      .feat-card:not(:first-child) { padding-left: 0; }
+      #stats { padding: 4rem 1.5rem; }
+      .stat-grid { grid-template-columns: repeat(2,1fr); gap: 2.5rem; }
+      #quote { padding: 5rem 1.5rem; }
+      #specs { padding: 5rem 1.5rem; grid-template-columns: 1fr; gap: 3rem; }
+      #cta { padding: 5rem 1.5rem; }
+      footer { padding: 1.5rem; flex-direction: column; gap: .5rem; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOADING -->
+  <div id="loading">
+    <div class="ld-brand">GRAVITAS</div>
+    <div class="ld-track"><div class="ld-bar" id="ld-bar"></div></div>
+    <div class="ld-pct" id="ld-pct">0%</div>
+  </div>
+
+  <!-- NAV -->
+  <nav>
+    <div class="nav-left">
+      <a href="#" class="nav-brand">GRAVITAS</a>
+      <p class="nav-eye" id="nav-eye">Precision Burr Grinder — 2025</p>
+    </div>
+    <ul class="nav-links">
+      <li><a href="#features">Features</a></li>
+      <li><a href="#specs">Specs</a></li>
+      <li><a href="#cta">Pre-order</a></li>
+    </ul>
+  </nav>
+
+  <!-- ══════════════════════════════════
+       SCENE — grinder centered, 320vh
+  ══════════════════════════════════ -->
+  <section id="scene">
+    <div id="scene-pin">
+
+      <!-- Watermark -->
+      <div class="wm" aria-hidden="true">GRAVITAS</div>
+
+      <!-- Ambient glow -->
+      <div class="scene-glow"></div>
+
+      <!-- Phase LEFT panels (3 stacked, shown via JS) -->
+      <div class="phase-left" id="pl-1">
+        <span class="p-num">01</span>
+        <span class="p-label">Ritual</span>
+      </div>
+      <div class="phase-left" id="pl-2">
+        <span class="p-num">02</span>
+        <span class="p-label">Intake</span>
+      </div>
+      <div class="phase-left" id="pl-3">
+        <span class="p-num">03</span>
+        <span class="p-label">Extraction</span>
+      </div>
+
+      <!-- Canvas — center stage -->
+      <div id="canvas-wrap">
+        <canvas id="product-canvas"></canvas>
+      </div>
+
+      <!-- Phase RIGHT panels -->
+      <div class="phase-right" id="pr-1">
+        <p class="p-title">Begin the<br />ritual.</p>
+        <p class="p-body">The magnetic lid lifts in a single motion — smooth, deliberate, exact. Every session starts with ceremony.</p>
+      </div>
+      <div class="phase-right" id="pr-2">
+        <p class="p-title">Precision<br />intake.</p>
+        <p class="p-body">The burr chamber accepts only what it needs. Zero retention, zero waste. Every gram accounted for.</p>
+      </div>
+      <div class="phase-right" id="pr-3">
+        <p class="p-title">Pure<br />extraction.</p>
+        <p class="p-body">Micron-ground. Uniform. Warm. One output chute. Gravity does the rest.</p>
+      </div>
+
+      <!-- Hero line 1: sits BEHIND the canvas (z-index 4 < canvas z-index 5) -->
+      <h1 id="hero-line1">The weight of</h1>
+
+      <!-- Hero line 2 + CTA: sits IN FRONT of the canvas (z-index 20) -->
+      <div id="hero-front">
+        <span class="sl" style="opacity:0.02"><em>perfect</em> coffee.</span>
+        <span class="sl" style="opacity:0.05"><em>perfect</em> coffee.</span>
+        <span class="sl" style="opacity:0.09"><em>perfect</em> coffee.</span>
+        <span class="sl" style="opacity:0.14"><em>perfect</em> coffee.</span>
+        <span class="sl" style="opacity:0.21"><em>perfect</em> coffee.</span>
+        <span class="sl" style="opacity:0.30"><em>perfect</em> coffee.</span>
+        <h1 id="hero-line2"><em>perfect</em> coffee.</h1>
+        <div class="hero-sub-cta" id="hero-cta">
+          <a href="checkout.html" class="btn-fill">Pre-order — $349</a>
+        </div>
+      </div>
+
+      <!-- Scroll cue -->
+      <div class="scroll-cue" id="scroll-cue">
+        <div class="scroll-line"></div>
+        <span>Scroll</span>
+      </div>
+
+      <!-- Progress bar -->
+      <div id="prog-wrap"><div id="prog-fill"></div></div>
+
+    </div>
+  </section>
+
+  <!-- MARQUEE -->
+  <div class="marquee-wrap">
+    <div class="marquee-inner">
+      <span>Titanium Flat Burrs</span><span class="dot">·</span>
+      <span>Magnetic Dose Lid</span><span class="dot">·</span>
+      <span>Aerospace Chassis</span><span class="dot">·</span>
+      <span>0.01mm Tolerance</span><span class="dot">·</span>
+      <span>Brushless DC Motor</span><span class="dot">·</span>
+      <span>10s Full Dose</span><span class="dot">·</span>
+      <span>Ships in 48 Hours</span><span class="dot">·</span>
+      <span>Titanium Flat Burrs</span><span class="dot">·</span>
+      <span>Magnetic Dose Lid</span><span class="dot">·</span>
+      <span>Aerospace Chassis</span><span class="dot">·</span>
+      <span>0.01mm Tolerance</span><span class="dot">·</span>
+      <span>Brushless DC Motor</span><span class="dot">·</span>
+      <span>10s Full Dose</span><span class="dot">·</span>
+      <span>Ships in 48 Hours</span><span class="dot">·</span>
+    </div>
+  </div>
+
+  <!-- FEATURES -->
+  <section id="features">
+    <p class="section-tag">What's inside</p>
+    <div class="feat-grid">
+      <div class="feat-card">
+        <p class="fc-num">01</p>
+        <h3 class="fc-title">Titanium<br />Flat Burrs</h3>
+        <p class="fc-body">40mm titanium-coated flat burrs machined to 0.01mm tolerance. Uniform particle distribution from espresso to French press.</p>
+      </div>
+      <div class="feat-card">
+        <p class="fc-num">02</p>
+        <h3 class="fc-title">Magnetic<br />Dose Lid</h3>
+        <p class="fc-body">Opens and seals in a single touch. Holds at exactly the right height — no threading, no friction. Zero grind retention between doses.</p>
+      </div>
+      <div class="feat-card">
+        <p class="fc-num">03</p>
+        <h3 class="fc-title">Aerospace<br />Chassis</h3>
+        <p class="fc-body">CNC-milled from 6061 aluminium. Matte black Type III anodised. Built for decades of daily use.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <section id="stats">
+    <div class="stat-grid">
+      <div class="stat-item">
+        <div class="st-val">0.01<span class="st-unit">mm</span></div>
+        <div class="st-lbl">Burr tolerance</div>
+      </div>
+      <div class="stat-item">
+        <div class="st-val">40<span class="st-unit">mm</span></div>
+        <div class="st-lbl">Flat burr diameter</div>
+      </div>
+      <div class="stat-item">
+        <div class="st-val">1400<span class="st-unit">rpm</span></div>
+        <div class="st-lbl">Brushless motor</div>
+      </div>
+      <div class="stat-item">
+        <div class="st-val">10<span class="st-unit">s</span></div>
+        <div class="st-lbl">Full dose grind time</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUOTE -->
+  <section id="quote">
+    <div class="qt-inner">
+      <p class="qt-text" id="qt-text">"The difference between a good cup and a great one isn't the bean. It's the grind. It's always been the grind."</p>
+      <p class="qt-attr" id="qt-attr">— James Hoffmann, World Barista Champion</p>
+    </div>
+  </section>
+
+  <!-- SPECS -->
+  <section id="specs">
+    <div>
+      <h2 class="sp-head">Engineered for obsessives.</h2>
+      <p class="sp-sub">Every component spec'd for one purpose: the most consistent grind you've ever produced. Nothing decorative. Nothing superfluous.</p>
+    </div>
+    <div class="sp-table">
+      <div class="sp-row"><span class="sp-k">Burr Type</span><span class="sp-v">40mm Flat Titanium</span></div>
+      <div class="sp-row"><span class="sp-k">Motor</span><span class="sp-v">Brushless DC, 1400 RPM</span></div>
+      <div class="sp-row"><span class="sp-k">Single Dose Capacity</span><span class="sp-v">18–22g</span></div>
+      <div class="sp-row"><span class="sp-k">Grind Range</span><span class="sp-v">Espresso → French Press</span></div>
+      <div class="sp-row"><span class="sp-k">Body Material</span><span class="sp-v">6061 Aluminium, Type III Anodised</span></div>
+      <div class="sp-row"><span class="sp-k">Burr Material</span><span class="sp-v">Titanium-coated Steel</span></div>
+      <div class="sp-row"><span class="sp-k">Weight</span><span class="sp-v">1.8 kg</span></div>
+      <div class="sp-row"><span class="sp-k">Dimensions</span><span class="sp-v">14 × 14 × 38 cm</span></div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section id="cta">
+    <p class="cta-eye" id="cta-eye">Limited first run — 500 units</p>
+    <h2 class="cta-ttl" id="cta-ttl">Own your<br />ritual.</h2>
+    <p class="cta-sub" id="cta-sub">Ships in 48 hours &nbsp;·&nbsp; Free worldwide &nbsp;·&nbsp; 2-year warranty</p>
+    <a href="checkout.html" class="btn-fill" id="cta-btn">Pre-order GRAVITAS — $349</a>
+    <p class="cta-note" id="cta-note">Secure checkout &nbsp;·&nbsp; Full refund within 30 days</p>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <span>GRAVITAS &copy; 2025</span>
+    <span>Precision. Consistency. Weight.</span>
+  </footer>
+
+  <script>
+    /* ── CONFIG ── */
+    const FRAME_COUNT = 241;
+    const fp = i => `frames/frame_${String(i).padStart(4,'0')}.png`;
+
+    /* ── ELEMENTS ── */
+    const ldBar    = document.getElementById('ld-bar');
+    const ldPct    = document.getElementById('ld-pct');
+    const loadEl   = document.getElementById('loading');
+    const canvas   = document.getElementById('product-canvas');
+    const ctx      = canvas.getContext('2d');
+    const progFill = document.getElementById('prog-fill');
+
+    // Phase panels (L = left number, R = right copy)
+    const phaseEls = [
+      { l: document.getElementById('pl-1'), r: document.getElementById('pr-1') },
+      { l: document.getElementById('pl-2'), r: document.getElementById('pr-2') },
+      { l: document.getElementById('pl-3'), r: document.getElementById('pr-3') },
+    ];
+
+    /* ── STATE ── */
+    const frames = new Array(FRAME_COUNT).fill(null);
+    let loaded = 0, currentFrame = 0, activePhase = -1;
+
+    /* ── CANVAS ── */
+    function resizeCanvas() {
+      canvas.width  = canvas.parentElement.offsetWidth;
+      canvas.height = canvas.parentElement.offsetHeight;
+      renderFrame(currentFrame);
+    }
+    function renderFrame(idx) {
+      const img = frames[idx];
+      if (!img) return;
+      // Fill with page background first so edges are seamless
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      // Contain fit: product centered, black bg fills rest — no visible border
+      const s = Math.min(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
+      const x = (canvas.width  - img.naturalWidth  * s) / 2;
+      const y = (canvas.height - img.naturalHeight * s) / 2;
+      ctx.drawImage(img, x, y, img.naturalWidth * s, img.naturalHeight * s);
+    }
+
+    /* ── PRELOAD ── */
+    function preload(done) {
+      frames.forEach((_, i) => {
+        const img = new Image();
+        img.src = fp(i + 1);
+        img.onload = () => {
+          frames[i] = img; loaded++;
+          const p = Math.round((loaded / FRAME_COUNT) * 100);
+          ldBar.style.width = p + '%';
+          ldPct.textContent = p + '%';
+          if (loaded === FRAME_COUNT) { renderFrame(0); done(); }
+        };
+        img.onerror = () => { loaded++; if (loaded === FRAME_COUNT) done(); };
+      });
+    }
+
+    /* ── FRAME UPDATE ── */
+    function setFrame(progress) {
+      const idx = Math.min(FRAME_COUNT - 1, Math.floor(progress * FRAME_COUNT));
+      if (idx !== currentFrame) {
+        currentFrame = idx;
+        requestAnimationFrame(() => renderFrame(currentFrame));
+      }
+    }
+
+    /* ── PHASE PANELS — smooth opacity via GSAP ── */
+    function setPhase(progress) {
+      // Phases enter/exit with overlap for smooth cross-fade
+      // Phase 1: progress 0.06 → 0.38
+      // Phase 2: progress 0.35 → 0.68
+      // Phase 3: progress 0.65 → 1.0
+      const curves = [
+        { in: 0.06, peak: 0.12, out: 0.32, fade: 0.38 },
+        { in: 0.35, peak: 0.42, out: 0.60, fade: 0.68 },
+        { in: 0.65, peak: 0.72, out: 0.93, fade: 1.00 },
+      ];
+      curves.forEach((c, i) => {
+        let op = 0;
+        if (progress >= c.in && progress < c.peak)       op = (progress - c.in)   / (c.peak - c.in);
+        else if (progress >= c.peak && progress < c.out) op = 1;
+        else if (progress >= c.out && progress < c.fade) op = 1 - (progress - c.out) / (c.fade - c.out);
+        gsap.set(phaseEls[i].l, { opacity: op, y: 6 - op * 6 });
+        gsap.set(phaseEls[i].r, { opacity: op, y: 6 - op * 6 });
+      });
+    }
+
+    /* ── HERO FADE ── */
+    function setHero(progress) {
+      const op = Math.max(0, 1 - progress / 0.08);
+      const drift = -progress * 40;
+      gsap.set('#hero-line1', { opacity: op, y: drift });
+      gsap.set('#hero-front',  { opacity: op, y: drift });
+      gsap.set('#scroll-cue', { opacity: Math.max(0, 1 - progress / 0.04) });
+    }
+
+    /* ── INTERSECTION OBSERVE HELPER ── */
+    function observe(sel, stagger = 100) {
+      const els = [...document.querySelectorAll(sel)];
+      const obs = new IntersectionObserver(entries => {
+        entries.forEach(e => {
+          if (e.isIntersecting) {
+            const i = els.indexOf(e.target);
+            setTimeout(() => e.target.classList.add('in'), i * stagger);
+            obs.unobserve(e.target);
+          }
+        });
+      }, { threshold: 0.15 });
+      els.forEach(el => obs.observe(el));
+    }
+    function once(id, cb) {
+      const obs = new IntersectionObserver(e => { if (e[0].isIntersecting) { cb(); obs.disconnect(); } }, { threshold: 0.25 });
+      obs.observe(document.getElementById(id));
+    }
+
+    /* ── INIT ── */
+    preload(() => {
+      // Hide loader
+      setTimeout(() => loadEl.classList.add('out'), 300);
+
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      // Lenis
+      const lenis = new Lenis({ duration: 1.2, easing: t => Math.min(1, 1.001 - Math.pow(2, -10 * t)), smoothWheel: true });
+      gsap.registerPlugin(ScrollTrigger);
+      gsap.ticker.add(time => lenis.raf(time * 1000));
+      gsap.ticker.lagSmoothing(0);
+      lenis.on('scroll', ScrollTrigger.update);
+
+      /* Core scroll driver — scene section */
+      ScrollTrigger.create({
+        trigger: '#scene',
+        start: 'top top',
+        end: 'bottom bottom',
+        scrub: 0.4,
+        onUpdate(self) {
+          const p = self.progress;
+          setFrame(p);
+          setPhase(p);
+          setHero(p);
+          progFill.style.width = (p * 100) + '%';
+        },
+      });
+
+      /* Entrance animations (after loader hides) */
+      gsap.timeline({ delay: 0.5 })
+        .to('.nav-brand',  { opacity: 1, duration: .7, ease: 'power2.out' }, 0)
+        .to('#nav-eye',    { opacity: 1, duration: .7, ease: 'power2.out' }, 0.1)
+        .to('.nav-links',  { opacity: 1, duration: .7, ease: 'power2.out' }, 0.15)
+        .to('#hero-line1', { opacity: 1, duration: 1,  ease: 'power3.out' }, 0.45)
+        .to('#hero-line2', { opacity: 1, duration: 1,  ease: 'power3.out' }, 0.6)
+        .to('#hero-cta',   { opacity: 1, duration: .9, ease: 'power3.out' }, 0.8)
+        .to('#scroll-cue', { opacity: 1, duration: .8, ease: 'power2.out' }, 1.1);
+
+      /* Canvas entrance scale */
+      gsap.from('#canvas-wrap', { scale: 0.94, duration: 1.4, ease: 'power3.out', delay: 0.4 });
+
+      /* Section reveals */
+      observe('.feat-card', 120);
+      observe('.stat-item', 85);
+      observe('.sp-row', 55);
+      once('quote', () => {
+        document.getElementById('qt-text').classList.add('in');
+        document.getElementById('qt-attr').classList.add('in');
+      });
+      once('cta', () => {
+        ['cta-eye','cta-ttl','cta-sub','cta-btn','cta-note'].forEach(id => document.getElementById(id).classList.add('in'));
+      });
+    });
+  </script>
+</body>
+</html>
